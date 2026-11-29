@@ -1,7 +1,7 @@
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from warehouse.models import MovementLog, Pallet, StorageLocation
+from warehouse.models import MovementLog, Pallet, StorageLocation, Shuttle
 
 
 class WarehouseOperationError(Exception):
@@ -70,6 +70,9 @@ def load_pallet(
         to_location=location.code,
         performed_by=user,
     )
+
+    Shuttle.objects.update(updated_at=timezone.now())
+
     return pallet
 
 
@@ -110,4 +113,7 @@ def unload_pallet(*, location_code: str, user) -> Pallet:
         to_location="A1",
         performed_by=user,
     )
+
+    Shuttle.objects.update(updated_at=timezone.now())
+
     return pallet
