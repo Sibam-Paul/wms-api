@@ -4,8 +4,8 @@ Django REST Framework API for the GridFlow 5×5 Warehouse Management System.
 
 - **UI Repository & Primary Documentation:** https://github.com/Sibam-Paul/wms-ui
 - **Architecture & Design Decisions:** https://github.com/Sibam-Paul/wms-ui/blob/main/DESIGN.md
-- **Hosted API Base URL:** `<YOUR_RENDER_API_URL>`
-- **Hosted Health Endpoint:** `<YOUR_RENDER_API_URL>/health/`
+- **Hosted API Base URL:** 'https://wms-api-md1m.onrender.com`
+- **Hosted Health Endpoint:** `https://wms-api-md1m.onrender.com/health/`
 
 ## Supported Runtime
 
