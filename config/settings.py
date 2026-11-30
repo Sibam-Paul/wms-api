@@ -13,6 +13,10 @@ def _csv_env(name: str, default: str = "") -> list[str]:
     raw = os.environ.get(name, default)
     return [item.strip() for item in raw.split(",") if item.strip()]
 
+#Fix if the url opens with a trailing slash, which can cause issues with CORS and CSRF checks.
+def _origin_env(name: str, default: str = "") -> list[str]:
+    return [cleaned for item in _csv_env(name, default) if (cleaned := item.rstrip("/"))]
+
 
 SECRET_KEY = os.environ.get(
     "DJANGO_SECRET_KEY",
@@ -115,11 +119,11 @@ STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # CORS & CSRF
-CORS_ALLOWED_ORIGINS = _csv_env(
+CORS_ALLOWED_ORIGINS = _origin_env(
     "CORS_ALLOWED_ORIGINS",
     "http://127.0.0.1:3000,http://localhost:3000,http://127.0.0.1:5173,http://localhost:5173",
 )
-CSRF_TRUSTED_ORIGINS = _csv_env(
+CSRF_TRUSTED_ORIGINS = _origin_env(
     "CSRF_TRUSTED_ORIGINS",
     "http://127.0.0.1:3000,http://localhost:3000,http://127.0.0.1:5173,http://localhost:5173",
 )
