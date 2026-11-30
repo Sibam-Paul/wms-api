@@ -1,7 +1,30 @@
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from warehouse.models import MovementLog, Pallet, StorageLocation, Shuttle
+
+from warehouse.models import (
+    DailyOccupancySnapshot,
+    MovementLog,
+    Pallet,
+    Shuttle,
+    StorageLocation,
+)
+
+TOTAL_STORAGE_SLOTS = 24
+
+# This function is called after every load/unload operation to ensure 
+# that the daily snapshot of warehouse occupancy is up-to-date.
+def _sync_today_snapshot() -> None:
+    today = timezone.localdate()
+    occupied = Pallet.objects.filter(status=Pallet.Status.IN_STOCK).count()
+    DailyOccupancySnapshot.objects.update_or_create(
+        date=today,
+        defaults={
+            "occupied_count": occupied,
+            "free_count": TOTAL_STORAGE_SLOTS - occupied,
+            "is_synthetic": False,
+        },
+    )
 
 
 class WarehouseOperationError(Exception):
@@ -70,6 +93,7 @@ def load_pallet(
         to_location=location.code,
         performed_by=user,
     )
+    _sync_today_snapshot()
 
     Shuttle.objects.update(updated_at=timezone.now())
 
@@ -113,6 +137,7 @@ def unload_pallet(*, location_code: str, user) -> Pallet:
         to_location="A1",
         performed_by=user,
     )
+    _sync_today_snapshot()
 
     Shuttle.objects.update(updated_at=timezone.now())
 

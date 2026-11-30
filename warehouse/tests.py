@@ -1,12 +1,15 @@
 import os
+from datetime import date, timedelta
 from unittest.mock import patch
 
 from django.core.management import call_command
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from accounts.models import User
-from warehouse.models import MovementLog, Pallet
+from warehouse.models import DailyOccupancySnapshot, MovementLog, Pallet
+from warehouse.views import FALLBACK_HISTORY_OCCUPIED
 
 
 class WarehouseAPITestCase(APITestCase):
@@ -215,3 +218,86 @@ class WarehouseAPITestCase(APITestCase):
             self.client.delete(f"/api/users/{me_id}/", **admin_hdr).status_code,
             status.HTTP_400_BAD_REQUEST,
         )
+
+    def test_load_and_unload_sync_daily_occupancy_snapshot(self):
+        tech_hdr = self._auth_headers("test_tech", "TechPassword123!")
+        today = timezone.localdate()
+
+        load_resp = self.client.post(
+            "/api/warehouse/load/",
+            {
+                "pallet_number": "PLT-SNAP-1",
+                "barcode": "890000009001",
+                "item_name": "Snapshot Sensor",
+                "quantity": 5,
+                "destination": "E5",
+            },
+            format="json",
+            **tech_hdr,
+        )
+        self.assertEqual(load_resp.status_code, status.HTTP_201_CREATED)
+
+        snap = DailyOccupancySnapshot.objects.get(date=today)
+        self.assertEqual(snap.occupied_count, 9)
+        self.assertEqual(snap.free_count, 15)
+        self.assertFalse(snap.is_synthetic)
+
+        unload_resp = self.client.post(
+            "/api/warehouse/unload/",
+            {"location": "E5"},
+            format="json",
+            **tech_hdr,
+        )
+        self.assertEqual(unload_resp.status_code, status.HTTP_200_OK)
+
+        snap.refresh_from_db()
+        self.assertEqual(snap.occupied_count, 8)
+        self.assertEqual(snap.free_count, 16)
+        self.assertFalse(snap.is_synthetic)
+
+    def test_auditor_dashboard_uses_date_keyed_fallback_for_missing_days(self):
+        auditor_hdr = self._auth_headers("test_auditor", "AuditorPassword123!")
+        DailyOccupancySnapshot.objects.all().delete()
+
+        base_day = timezone.localdate()
+        future_day_1 = base_day + timedelta(days=10)
+        future_day_2 = base_day + timedelta(days=12)
+
+        with patch("warehouse.views.timezone.localdate", return_value=future_day_1):
+            resp1 = self.client.get("/api/dashboard/auditor/", **auditor_hdr)
+        self.assertEqual(resp1.status_code, status.HTTP_200_OK)
+        bars1 = {item["date"]: item for item in resp1.data["history"][:-1]}
+
+        with patch("warehouse.views.timezone.localdate", return_value=future_day_2):
+            resp2 = self.client.get("/api/dashboard/auditor/", **auditor_hdr)
+        self.assertEqual(resp2.status_code, status.HTTP_200_OK)
+        bars2 = {item["date"]: item for item in resp2.data["history"][:-1]}
+
+        shared_dates = set(bars1).intersection(bars2)
+        self.assertGreater(len(shared_dates), 0)
+        for iso_day in shared_dates:
+            self.assertEqual(bars1[iso_day]["occupied"], bars2[iso_day]["occupied"])
+            self.assertTrue(bars1[iso_day]["is_synthetic"])
+            parsed_day = date.fromisoformat(iso_day)
+            expected_occ = FALLBACK_HISTORY_OCCUPIED[
+                parsed_day.toordinal() % len(FALLBACK_HISTORY_OCCUPIED)
+            ]
+            self.assertEqual(bars1[iso_day]["occupied"], expected_occ)
+            self.assertEqual(bars1[iso_day]["occupied"] + bars1[iso_day]["free"], 24)
+
+        # Saved real snapshots (e.g. yesterday's live activity) take precedence over fallback
+        yesterday = future_day_1 - timedelta(days=1)
+        DailyOccupancySnapshot.objects.create(
+            date=yesterday,
+            occupied_count=19,
+            free_count=5,
+            is_synthetic=False,
+        )
+        with patch("warehouse.views.timezone.localdate", return_value=future_day_1):
+            resp3 = self.client.get("/api/dashboard/auditor/", **auditor_hdr)
+        self.assertEqual(resp3.status_code, status.HTTP_200_OK)
+        yesterday_bar = next(item for item in resp3.data["history"] if item["date"] == yesterday.isoformat())
+        self.assertEqual(yesterday_bar["occupied"], 19)
+        self.assertEqual(yesterday_bar["free"], 5)
+        self.assertFalse(yesterday_bar["is_synthetic"])
+        self.assertFalse(yesterday_bar["is_live"])
