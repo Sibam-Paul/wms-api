@@ -4,8 +4,8 @@ Django REST Framework API for the GridFlow 5×5 Warehouse Management System.
 
 - **UI Repository & Primary Documentation:** https://github.com/Sibam-Paul/wms-ui
 - **Architecture & Design Decisions:** https://github.com/Sibam-Paul/wms-ui/blob/main/DESIGN.md
-- **Hosted API Base URL:** 'https://wms-api-md1m.onrender.com`
-- **Hosted Health Endpoint:** `https://wms-api-md1m.onrender.com/health/`
+- **Hosted API Base URL:** https://wms-api-md1m.onrender.com
+- **Hosted Health Endpoint:** https://wms-api-md1m.onrender.com/health/
 
 ## Supported Runtime
 
@@ -24,7 +24,7 @@ pip install -r requirements.txt
 
 ### Database Migration & Idempotent Seeding
 
-Export disposable demo credentials (or place them in an uncommitted `.env` file) and run migrations plus `seed_demo`:
+Export disposable demo credentials in the terminal of the repo (or place them in an uncommitted `.env` file) and run migrations plus `seed_demo`:
 
 ```bash
 export SQLITE_PATH=/tmp/wms_eval.sqlite3
