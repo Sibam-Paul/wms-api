@@ -60,6 +60,53 @@ Readiness probe (public, no authentication required): `GET /health/` returns `20
 - `setup_commands`: `["python manage.py seed_demo"]`
 - `ready_path`: `"/health/"`
 
+```text
+wms-api/
+├── accounts/
+│   ├── migrations/
+│   │   ├── __init__.py
+│   │   └── 0001_initial.py
+│   ├── __init__.py
+│   ├── admin.py
+│   ├── apps.py
+│   ├── models.py
+│   ├── permissions.py
+│   ├── serializers.py
+│   ├── tests.py
+│   ├── urls.py
+│   └── views.py
+├── config/
+│   ├── __init__.py
+│   ├── asgi.py
+│   ├── settings.py
+│   ├── urls.py
+│   └── wsgi.py
+├── warehouse/
+│   ├── management/
+│   │   ├── __init__.py
+│   │   └── commands/
+│   │       ├── __init__.py
+│   │       └── seed_demo.py
+│   ├── migrations/
+│   │   ├── __init__.py
+│   │   └── 0001_initial.py
+│   ├── __init__.py
+│   ├── admin.py
+│   ├── apps.py
+│   ├── models.py
+│   ├── serializers.py
+│   ├── services.py
+│   ├── tests.py
+│   ├── urls.py
+│   └── views.py
+├── .env.example
+├── .gitignore
+├── evaluation.json
+├── manage.py
+├── README.md
+└── requirements.txt
+```
+
 ## Environment Variables
 
 | Variable | Required | Purpose |
